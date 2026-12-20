@@ -1,0 +1,21 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+const html=readFileSync(new URL("./index.html",import.meta.url),"utf8");
+const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
+assert.equal(scripts.length,2);
+scripts.forEach(s=>new vm.Script(s[1]));
+const ctx=vm.createContext({});
+vm.runInContext(scripts[0][1],ctx);
+assert.equal(ctx.forge({idea:"  "}), "");
+assert.equal(ctx.detect("Help me revise for my marketing exam"),"study");
+assert.equal(ctx.detect("Run a mock interview"),"work");
+assert.equal(ctx.detect("Build a small website"),"build");
+assert.equal(ctx.detect("Summarise this"),"general");
+const study=ctx.forge({idea:"Revise for an exam",context:"Year 2",constraints:"40 minutes a day",format:"Checklist"});
+for(const expected of ["patient tutor","Revise for an exam","Year 2","40 minutes a day","Format: Checklist"]) assert.ok(study.includes(expected),expected);
+assert.ok(ctx.forge({idea:"Revise for an exam",type:"write"}).includes("an editor"));
+assert.ok(!ctx.forge({idea:"  reply to this  "}).includes("CONTEXT"));
+assert.ok(ctx.forge({idea:"A <b> literal goal"}).includes("A <b> literal goal"));
+console.log("PromptForge: 8 checks passed");
+

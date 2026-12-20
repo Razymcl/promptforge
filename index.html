@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Turn a rough idea into a structured prompt, privately in your browser.">
+<title>PromptForge · From rough idea to clear prompt</title>
+<style>
+:root{color-scheme:dark;--ink:#f5f1ff;--dim:#c0b8d5;--line:#453957;--panel:#21182d;--accent:#ffe187}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 5% 0%,#382448,transparent 55%),#150f1f;color:var(--ink);font:16px/1.55 system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:40px 24px 55px}
+.brand,.step{font-size:.78rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--accent)}.brand span{display:inline-grid;place-items:center;background:var(--accent);color:#231828;width:30px;height:30px;border-radius:8px;margin-right:9px}h1{font-size:clamp(2.3rem,6vw,4.8rem);line-height:1.02;letter-spacing:-.06em;margin:26px 0 12px}header p{margin:0 0 25px;color:var(--dim);max-width:58ch}.examples,.actions{display:flex;flex-wrap:wrap;gap:8px}.examples{margin-bottom:22px}button{font:inherit;cursor:pointer;font-weight:700;border:1px solid var(--line);border-radius:9px;padding:8px 13px;background:#2b203a;color:var(--ink)}button:hover{border-color:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:var(--accent);color:#221829;border-color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.workspace{display:grid;grid-template-columns:1fr 1fr;gap:15px}.panel{border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:clamp(15px,3vw,26px);min-width:0}.step{margin:0}h2{font-size:1.55rem;line-height:1.2;margin:7px 0 16px}label{display:block;font-size:.9rem;font-weight:650;margin:12px 0 4px}textarea,select,input{display:block;background:#150f20;color:var(--ink);width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--line);font:inherit}textarea{resize:vertical;min-height:110px}#output{min-height:315px;font:.9rem/1.55 ui-monospace,monospace}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{margin-top:13px}details{margin:12px 0}summary{cursor:pointer;color:var(--dim);font-size:.9rem}small,footer,#notice{color:var(--dim)}#notice{min-height:24px;display:block;margin-top:9px}footer{font-size:.85rem;margin-top:20px}@media(max-width:720px){.workspace{grid-template-columns:1fr}main{padding:25px 14px 40px}}@media(max-width:390px){.pair{grid-template-columns:1fr}}
+</style></head><body><main>
+<header><div class="brand"><span aria-hidden="true">✦</span>PromptForge</div><h1>Good idea.<br>Better prompt.</h1><p>Start with the messy version. Add a little direction, then copy a prompt you can use in Grok, ChatGPT or Claude.</p></header>
+<div class="examples" aria-label="Load an example"><button type="button" data-example="study">Try: exam revision</button><button type="button" data-example="work">Try: interview prep</button><button type="button" data-example="build">Try: website brief</button></div>
+<div class="workspace"><form class="panel" id="editor"><p class="step">01 / Input</p><h2>Your rough idea</h2>
+<label for="idea">What do you want help with?</label><textarea id="idea" placeholder="e.g. Help me revise for my marketing exam next week…" required maxlength="4000"></textarea>
+<div class="pair"><div><label for="type">Task type</label><select id="type"><option value="auto">Detect from idea</option><option value="general">General</option><option value="study">Study &amp; revision</option><option value="work">Jobs &amp; interviews</option><option value="build">Build something</option><option value="write">Writing</option><option value="research">Research</option></select></div>
+<div><label for="format">Output format</label><select id="format"><option value="auto">Best for task</option><option>Numbered steps</option><option>Checklist</option><option>Table</option><option>Short paragraphs</option><option>One question at a time</option></select></div></div>
+<details id="extras"><summary>Add context and constraints</summary>
+<label for="context">Who’s it for? What should the AI know?</label><input id="context" maxlength="1000" placeholder="e.g. Second-year Business Management student">
+<label for="constraints">What should it stick to or avoid?</label><input id="constraints" maxlength="1000" placeholder="e.g. 40 minutes a day, simple UK English"></details>
+<div class="actions"><button class="primary" type="submit">Forge prompt</button><button type="reset">Clear</button></div></form>
+<section class="panel" aria-labelledby="result"><p class="step">02 / Output</p><h2 id="result">Your clearer prompt</h2>
+<textarea id="output" aria-label="Your clearer prompt, editable" placeholder="Your structured prompt will appear here." maxlength="15000"></textarea>
+<div class="actions"><button class="primary" id="copy" disabled>Copy prompt</button><button id="download" disabled>Download .txt</button></div><span id="notice" role="status"></span></section></div>
+<footer>Rule-based demo. Your inputs stay in this tab. No account, API key or upload needed.</footer></main>
+<script id="engine">
+const MODES={
+ general:{role:"a practical assistant",deliver:"Give a useful answer and a clear next step.",guard:"Separate facts from assumptions."},
+ study:{role:"a patient tutor",deliver:"Give a manageable study plan, then include a short practice task with a way to check my answer.",guard:"Explain at the learner’s level. Do not invent course requirements or references."},
+ work:{role:"a practical careers coach",deliver:"Give specific, realistic next steps. For interview practice, ask one question at a time and give a strength and one improvement after each answer.",guard:"Use only the experience I give you. Do not invent qualifications, dates or achievements."},
+ build:{role:"a product-minded developer",deliver:"Describe the smallest working version, then give implementation steps and a short test checklist.",guard:"State dependencies and trade-offs. Prefer a simple local solution unless hosting or accounts are necessary."},
+ write:{role:"an editor",deliver:"Provide a usable draft that matches the intended audience and tone.",guard:"Keep the supplied facts and names; mark anything that needs checking."},
+ research:{role:"a careful researcher",deliver:"Summarise what matters first and include sources close to the claims they support.",guard:"Separate checked facts from estimates. Say what you could not verify; never invent citations."}
+};
+function detect(idea){
+ const rules=[["work",/\b(interview|job|cv|résumé|resume|recruiter)\b/i],["study",/\b(revis\w*|exam|study|flashcards|coursework)\b/i],["build",/\b(website|web app|prototype|javascript|code|build an app)\b/i],["research",/\b(research|fact.check|compare|sources)\b/i],["write",/\b(write|draft|rewrite|caption|email)\b/i]];
+ return rules.find(([,pattern])=>pattern.test(idea))?.[0] || "general";
+}
+function forge({idea="",type="auto",format="auto",context="",constraints=""}={}){
+ const goal=idea.trim();
+ if(!goal) return "";
+ const mode=MODES[type==="auto"?detect(goal):type]||MODES.general;
+ return ["ROLE\nAct as "+mode.role+".","TASK\n"+goal,context.trim()&&"CONTEXT\n"+context.trim(),"DELIVERABLE\n"+mode.deliver+(format==="auto"?"":"\nFormat: "+format+"."),
+ "REQUIREMENTS\n"+mode.guard+(constraints.trim()?"\n"+constraints.trim():""),"IF ANYTHING IS MISSING\nAsk up to two focused questions only if the missing details would materially change the answer. Otherwise, state reasonable assumptions and continue."].filter(Boolean).join("\n\n");
+}
+</script>
+<script>
+const $=id=>document.getElementById(id), status=$("notice"), output=$("output"), form=$("editor");
+const fields=["idea","type","format","context","constraints"];
+const examples={
+ study:["Help me revise for my Global Marketing exam next week.","study","Numbered steps","I’m a second-year Business Management student.","I have 40 minutes a day. Give me a quick way to test what I remember."],
+ work:["Run a mock interview for a part-time hospitality job.","work","One question at a time","I have a year of table-service experience.","Challenge vague answers, but don’t invent details."],
+ build:["Build a simple website for a university padel club.","build","Checklist","New members need to find session times and know how to join.","Mobile-first. No accounts or payments in the first version."]
+};
+function sync(){ $("copy").disabled=$("download").disabled=!output.value.trim(); }
+document.querySelectorAll("[data-example]").forEach(button=>button.addEventListener("click",()=>{
+ fields.forEach((key,i)=>$(key).value=examples[button.dataset.example][i]);$("extras").open=true;
+ $("idea").setCustomValidity("");$("idea").focus();status.textContent="Example loaded. Edit it or select Forge prompt.";
+}));
+$("idea").addEventListener("input",()=>$("idea").setCustomValidity(""));
+form.addEventListener("submit",e=>{e.preventDefault();
+ output.value=forge(Object.fromEntries(fields.map(key=>[key,$(key).value])));
+ sync();
+ if(!output.value){$("idea").setCustomValidity("Add a rough idea first.");$("idea").reportValidity();return;}
+ status.textContent="Prompt ready. You can edit it before copying.";output.focus();
+});
+form.addEventListener("reset",()=>{$("idea").setCustomValidity("");$("extras").open=false;output.value="";status.textContent="";sync();});
+output.addEventListener("input",sync);
+$("copy").addEventListener("click",async()=>{
+ try {if(!navigator.clipboard?.writeText) throw Error();await navigator.clipboard.writeText(output.value);status.textContent="Copied to clipboard.";}
+ catch {output.focus();output.select();try {if(document.execCommand("copy")){status.textContent="Copied to clipboard.";return;}}catch{}status.textContent="Text selected. Use your device’s Copy command.";}
+});
+$("download").addEventListener("click",()=>{
+ const url=URL.createObjectURL(new Blob([output.value],{type:"text/plain;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download="promptforge-prompt.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ status.textContent="Download started.";
+});
+</script></body></html>
